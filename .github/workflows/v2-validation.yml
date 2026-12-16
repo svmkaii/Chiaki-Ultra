@@ -1,0 +1,32 @@
+name: V2 validation
+on:
+  push:
+    branches: ['feature/ultra-v2-performance-engine']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m py_compile prepare.py prepare_v2.py compare.py
+      - run: bash -n build.sh
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+      - shell: msys2 {0}
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chiaki-ultra-v2-development-windows-x64
+          path: portable/
+          if-no-files-found: error
