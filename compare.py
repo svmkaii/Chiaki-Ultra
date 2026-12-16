@@ -14,6 +14,14 @@ def percentile(values, p):
     return sorted(values)[max(0, math.ceil(len(values) * p) - 1)]
 
 
+def distribution(values):
+    return {
+        'mean': statistics.mean(values), 'median': statistics.median(values),
+        'p95': percentile(values, .95), 'p99': percentile(values, .99),
+        'min': min(values), 'max': max(values), 'stddev': statistics.pstdev(values),
+    }
+
+
 def summarize(report):
     if not isinstance(report, dict):
         raise ValueError('Expected a JSON object')
@@ -45,9 +53,16 @@ def summarize(report):
         'loss': 100 * mean('loss'),
         'queue': mean('queueDepth'),
         'pending_p95': percentile([row['pendingMs'] for row in samples], .95),
+        'distribution': {key: distribution([row[key] for row in samples]) for key in METRICS},
         'drop_delta': delta('dropped'),
         'lost_delta': delta('lost'),
     }
+
+
+def round_stats(value):
+    if isinstance(value, dict):
+        return {key: round_stats(item) for key, item in value.items()}
+    return round(value, 3) if value is not None else None
 
 
 def main():
@@ -67,8 +82,7 @@ def main():
                 config = report.get('config')
                 if not isinstance(config, dict):
                     raise ValueError('Expected a config object')
-                rounded = {key: round(value, 3) if value is not None else None
-                           for key, value in stats.items()}
+                rounded = round_stats(stats)
                 config_json = json.dumps(config, ensure_ascii=False, sort_keys=True, allow_nan=False)
                 stats_json = json.dumps(rounded, allow_nan=False)
                 print(file.name)
