@@ -2,7 +2,7 @@
 set -euo pipefail
 [[ "${MSYSTEM:-}" == MINGW64 ]] || { echo 'Ouvre le terminal MSYS2 MINGW64 (pas UCRT64).'; exit 1; }
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
-SRC="$ROOT/upstream-v1.10.1"
+SRC="$ROOT/upstream-v2-v1.10.1"
 OUT="$ROOT/portable"
 if [[ -e "$OUT" || -L "$OUT" ]]; then
     echo 'Le dossier portable existe déjà. Déplace-le avant de reconstruire.' >&2
@@ -24,7 +24,7 @@ if [[ ! -e "$SRC" && ! -L "$SRC" ]]; then
     git clone --config core.autocrlf=false --branch v1.10.1 --depth 1 \
         https://github.com/chiaki-ng/chiaki-ng.git "$SRC"
 fi
-python "$ROOT/prepare.py" "$SRC"
+python "$ROOT/prepare_v2.py" "$SRC"
 cd "$SRC"
 git -c core.autocrlf=false submodule update --init --recursive --depth 1 -- \
     test/munit third-party/nanopb third-party/jerasure third-party/gf-complete \

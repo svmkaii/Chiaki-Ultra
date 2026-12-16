@@ -1,0 +1,55 @@
+{
+  "upstream": "f30da0aaeb96fc0026cc03683153f682352e7d7c",
+  "blobs": {
+    "gui/src/main.cpp": "77dbe8f71e0003a23a2f5817c9f0fd6f14a442c1",
+    "gui/src/qml/Main.qml": "141eacc97d9ba9b6585b30f930a4844aa6d10755",
+    "gui/src/qml/StreamView.qml": "7f8f5304039184877e5e4fb61493aa2cca2501a3",
+    "gui/include/qmlsettings.h": "080d91f66e5a9ad9ad0f2048aacc4410f2fd02ec",
+    "gui/src/qmlsettings.cpp": "d361b15a22007c105e3d9202753f732b1eb4efa5"
+  },
+  "replacements": [
+    [
+      "gui/src/main.cpp",
+      "setOrganizationName(\"Chiaki\")",
+      "setOrganizationName(\"ChiakiUltraV2\")"
+    ],
+    [
+      "gui/src/main.cpp",
+      "setApplicationName(\"Chiaki\")",
+      "setApplicationName(\"ChiakiUltraV2\")"
+    ],
+    [
+      "gui/src/main.cpp",
+      "setApplicationDisplayName(\"chiaki-ng\")",
+      "setApplicationDisplayName(\"Chiaki Ultra V2\")"
+    ],
+    [
+      "gui/src/main.cpp",
+      "QString(\"chiaki-ng:%1\")",
+      "QString(\"Chiaki Ultra V2:%1\")"
+    ],
+    [
+      "gui/src/qml/Main.qml",
+      "Material.accent: \"#00a7ff\"",
+      "Material.accent: \"#76c9ff\""
+    ],
+    [
+      "gui/src/qml/StreamView.qml",
+      "    id: view\n",
+      "    id: view\n\n    // Opt-in via CHIAKI_ULTRA_BENCHMARK=1; no sampling when disabled.\n    property var ultraSamples: []\n    Timer {\n        interval: 1000\n        repeat: true\n        running: Chiaki.settings.ultraBenchmarkRequested() && !!Chiaki.session && !view.sessionLoading && !view.sessionError\n        onRunningChanged: if (!running) view.ultraSamples = []\n        onTriggered: {\n            if (!Chiaki.session) return\n            const row = {\n                bitrateMbps: Chiaki.session.measuredBitrate,\n                loss: Chiaki.session.averagePacketLoss,\n                queueDepth: Chiaki.window.queueDepthAverage,\n                pendingMs: Chiaki.window.pendingFrameAge * 1000,\n                dropped: Chiaki.window.droppedFrames,\n                lost: Chiaki.session.framesLost\n            }\n            if (!Object.values(row).every(v => typeof v === \"number\" && isFinite(v) && v >= 0)) {\n                view.ultraSamples = []\n                return\n            }\n            view.ultraSamples.push(row)\n            if (view.ultraSamples.length === 60) {\n                Chiaki.settings.ultraWriteBenchmark(JSON.stringify(view.ultraSamples))\n                view.ultraSamples = []\n            }\n        }\n    }\n"
+    ],
+    [
+      "gui/include/qmlsettings.h",
+      "    Q_INVOKABLE bool restartApplication();",
+      "    Q_INVOKABLE bool restartApplication();\n    Q_INVOKABLE bool ultraBenchmarkRequested() const;\n    Q_INVOKABLE void ultraWriteBenchmark(const QString &samples) const;"
+    ],
+    [
+      "gui/src/qmlsettings.cpp",
+      "#include <QProcess>",
+      "#include <QProcess>\n#include <QStandardPaths>\n#include <QDir>\n#include <QSaveFile>\n#include <QJsonDocument>\n#include <QJsonArray>\n#include <QJsonObject>\n#include <QUuid>\n#include <QDebug>"
+    ]
+  ],
+  "append": {
+    "gui/src/qmlsettings.cpp": "\nbool QmlSettings::ultraBenchmarkRequested() const\n{\n    return qgetenv(\"CHIAKI_ULTRA_BENCHMARK\") == \"1\";\n}\n\nvoid QmlSettings::ultraWriteBenchmark(const QString &samples) const\n{\n    if (!ultraBenchmarkRequested()) return;\n    const auto doc = QJsonDocument::fromJson(samples.toUtf8());\n    if (!doc.isArray() || doc.array().size() != 60) return;\n    const QString base = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);\n    if (base.isEmpty()) return;\n    QDir dir(base);\n    if (!dir.mkpath(\"benchmarks\") || !dir.cd(\"benchmarks\")) return;\n    QJsonObject report{\n        {\"schema\", 1},\n        {\"samples\", doc.array()},\n        {\"config\", QJsonObject{{\"client\", \"Chiaki Ultra V2 dev\"}, {\"upstream\", \"v1.10.1\"}, {\"effectiveConfig\", \"unavailable\"}}}\n    };\n    QSaveFile file(dir.filePath(QUuid::createUuid().toString(QUuid::WithoutBraces) + \".json\"));\n    const QByteArray bytes = QJsonDocument(report).toJson();\n    if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {\n        qWarning() << \"Ultra benchmark write failed\";\n    } else {\n        qInfo() << \"Ultra benchmark saved:\" << file.fileName();\n    }\n}\n"
+  }
+}
